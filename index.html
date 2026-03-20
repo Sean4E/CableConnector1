@@ -1,0 +1,798 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cable Lab — 4E Virtual Design</title>
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+* { margin:0; padding:0; box-sizing:border-box; }
+:root {
+  --bg: #07070f;
+  --panel: #0c0c1a;
+  --panel2: #0f0f1f;
+  --border: #1c1c32;
+  --border2: #232340;
+  --orange: #ff6b35;
+  --cyan: #00d4ff;
+  --green: #39ff14;
+  --red: #ff3366;
+  --text: #c4c4e0;
+  --muted: #565676;
+  --dim: #2e2e4e;
+  --inp: #101020;
+  --r: 3px;
+}
+body { background:var(--bg); color:var(--text); font-family:'Oswald',sans-serif; display:flex; height:100vh; overflow:hidden; }
+
+/* ── SIDEBAR ────────────────────────────────── */
+#sidebar {
+  width:272px; min-width:272px;
+  background:var(--panel);
+  border-right:1px solid var(--border);
+  display:flex; flex-direction:column;
+  overflow-y:auto; overflow-x:hidden; z-index:10;
+}
+#sidebar::-webkit-scrollbar { width:3px; }
+#sidebar::-webkit-scrollbar-thumb { background:var(--border2); }
+
+.s-head {
+  padding:14px 16px 12px;
+  border-bottom:1px solid var(--border);
+  position:relative;
+}
+.s-head::before {
+  content:'';
+  position:absolute; top:0; left:0; right:0; height:2px;
+  background:linear-gradient(90deg, var(--orange), var(--cyan));
+}
+.s-logo {
+  font-family:'JetBrains Mono',monospace;
+  font-size:9px; letter-spacing:.2em; color:var(--cyan);
+  text-transform:uppercase; margin-bottom:4px;
+}
+.s-title {
+  font-size:22px; font-weight:700; letter-spacing:.06em;
+  text-transform:uppercase; color:#fff;
+  display:flex; align-items:center; gap:8px;
+}
+.cable-dot {
+  width:7px; height:7px; border-radius:50%;
+  background:var(--dim); transition:.4s;
+}
+.cable-dot.active { background:var(--green); box-shadow:0 0 8px var(--green); animation:pulse 1.4s ease-in-out infinite; }
+@keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.4} }
+
+.sec { padding:12px 14px; border-bottom:1px solid var(--border); }
+.sec-lbl {
+  font-family:'JetBrains Mono',monospace;
+  font-size:8px; letter-spacing:.22em; color:var(--muted);
+  text-transform:uppercase; margin-bottom:9px;
+}
+
+/* shape grid */
+.shape-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:5px; margin-bottom:6px; }
+.btn {
+  background:var(--inp); border:1px solid var(--border2);
+  color:var(--text); font-family:'Oswald',sans-serif;
+  font-size:12px; font-weight:500; letter-spacing:.05em;
+  text-transform:uppercase; padding:6px 4px;
+  cursor:pointer; border-radius:var(--r); transition:.12s;
+}
+.btn:hover { border-color:var(--cyan); color:var(--cyan); }
+.btn-upload {
+  width:100%; padding:7px; font-size:11px;
+  border-style:dashed; letter-spacing:.06em;
+}
+.btn-upload:hover { border-color:var(--orange); color:var(--orange); }
+
+/* object list */
+.obj-list { display:flex; flex-direction:column; gap:4px; max-height:190px; overflow-y:auto; }
+.obj-list::-webkit-scrollbar { width:3px; }
+.obj-list::-webkit-scrollbar-thumb { background:var(--border2); }
+.obj-item {
+  display:flex; align-items:center; gap:5px; padding:5px 7px;
+  background:var(--inp); border:1px solid var(--border2);
+  border-radius:var(--r); transition:.12s;
+}
+.obj-item:hover { border-color:var(--dim); }
+.obj-name { flex:1; font-size:12px; font-weight:500; letter-spacing:.03em; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.obtn {
+  padding:3px 6px; font-size:8px; letter-spacing:.1em;
+  border-radius:2px; font-family:'JetBrains Mono',monospace;
+  cursor:pointer; transition:.12s;
+}
+.obtn-anc { background:rgba(255,107,53,.1); border:1px solid rgba(255,107,53,.4); color:rgba(255,107,53,.7); }
+.obtn-anc:hover, .obtn-anc.on { background:var(--orange); border-color:var(--orange); color:#000; }
+.obtn-cur { background:rgba(0,212,255,.08); border:1px solid rgba(0,212,255,.3); color:rgba(0,212,255,.7); }
+.obtn-cur:hover, .obtn-cur.on { background:var(--cyan); border-color:var(--cyan); color:#000; }
+.obtn-del {
+  padding:3px 5px; font-size:11px; font-family:'JetBrains Mono',monospace;
+  background:transparent; border:1px solid var(--dim); color:var(--muted);
+  border-radius:2px; cursor:pointer; transition:.12s;
+}
+.obtn-del:hover { border-color:var(--red); color:var(--red); }
+.empty-msg { font-family:'JetBrains Mono',monospace; font-size:9px; color:var(--muted); text-align:center; padding:14px 8px; line-height:1.8; }
+.warn-msg { font-family:'JetBrains Mono',monospace; font-size:8px; color:var(--orange); letter-spacing:.1em; margin-bottom:7px; display:none; }
+
+/* cable controls */
+.prop-row { display:flex; align-items:center; justify-content:space-between; margin-bottom:9px; }
+.prop-lbl { font-size:11px; font-weight:500; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); }
+.prop-val { font-family:'JetBrains Mono',monospace; font-size:10px; color:var(--cyan); min-width:38px; text-align:right; }
+
+.slrow { display:flex; align-items:center; gap:7px; margin-bottom:8px; }
+.slrow .prop-lbl { min-width:72px; }
+input[type=range] {
+  -webkit-appearance:none; flex:1; height:3px;
+  background:var(--border2); border-radius:2px; outline:none; cursor:pointer;
+}
+input[type=range]::-webkit-slider-thumb {
+  -webkit-appearance:none; width:11px; height:11px; border-radius:50%;
+  background:var(--cyan); cursor:pointer;
+}
+input[type=color] {
+  -webkit-appearance:none; width:26px; height:20px;
+  border:1px solid var(--border2); border-radius:var(--r);
+  background:transparent; cursor:pointer; padding:2px;
+}
+input[type=color]::-webkit-color-swatch-wrapper { padding:0; }
+input[type=color]::-webkit-color-swatch { border:none; border-radius:1px; }
+
+.style-btns { display:flex; gap:4px; }
+.stbtn { flex:1; padding:5px; font-size:9px; letter-spacing:.08em; }
+.stbtn.on { background:rgba(0,212,255,.15); border-color:var(--cyan); color:var(--cyan); }
+
+/* toggle */
+.tog-row { display:flex; align-items:center; justify-content:space-between; margin-bottom:9px; }
+.tog { position:relative; width:30px; height:16px; }
+.tog input { opacity:0; width:0; height:0; }
+.tog-sl {
+  position:absolute; inset:0; background:var(--border2);
+  border-radius:8px; cursor:pointer; transition:.2s;
+}
+.tog-sl::before {
+  content:''; position:absolute; width:10px; height:10px;
+  left:3px; bottom:3px; background:var(--muted); border-radius:50%; transition:.2s;
+}
+.tog input:checked+.tog-sl { background:rgba(0,212,255,.3); }
+.tog input:checked+.tog-sl::before { transform:translateX(14px); background:var(--cyan); }
+
+/* status */
+#status {
+  margin-top:auto; padding:10px 14px;
+  border-top:1px solid var(--border);
+  font-family:'JetBrains Mono',monospace;
+  font-size:9px; color:var(--muted); letter-spacing:.1em;
+}
+.st-row { display:flex; justify-content:space-between; margin-bottom:3px; }
+.dot { display:inline-block; width:6px; height:6px; border-radius:50%; margin-right:5px; vertical-align:middle; }
+.dot-o { background:var(--orange); }
+.dot-c { background:var(--cyan); }
+.dot-g { background:var(--green); }
+
+/* viewport */
+#vp { flex:1; position:relative; overflow:hidden; }
+#vp canvas { display:block; }
+#no-cable {
+  position:absolute; top:50%; left:50%; transform:translate(-50%,-50%);
+  font-family:'JetBrains Mono',monospace; font-size:10px; letter-spacing:.15em;
+  color:var(--dim); text-align:center; line-height:2.2; pointer-events:none;
+  text-transform:uppercase; user-select:none;
+}
+#hint {
+  position:absolute; bottom:14px; right:14px;
+  background:rgba(12,12,26,.85); border:1px solid var(--border);
+  padding:7px 11px; border-radius:var(--r);
+  font-family:'JetBrains Mono',monospace; font-size:8px;
+  color:var(--muted); letter-spacing:.1em; line-height:1.9;
+  backdrop-filter:blur(6px); pointer-events:none;
+}
+#file-in { display:none; }
+</style>
+</head>
+<body>
+
+<div id="sidebar">
+  <div class="s-head">
+    <div class="s-logo">4E Virtual Design</div>
+    <div class="s-title">Cable Lab <span class="cable-dot" id="cdot"></span></div>
+  </div>
+
+  <!-- ADD OBJECTS -->
+  <div class="sec">
+    <div class="sec-lbl">Add Object</div>
+    <div class="shape-grid">
+      <button class="btn" onclick="addShape('sphere')">Sphere</button>
+      <button class="btn" onclick="addShape('box')">Box</button>
+      <button class="btn" onclick="addShape('cylinder')">Cylinder</button>
+      <button class="btn" onclick="addShape('cone')">Cone</button>
+      <button class="btn" onclick="addShape('torus')">Torus</button>
+      <button class="btn" onclick="addShape('plane')">Plane</button>
+    </div>
+    <button class="btn btn-upload" onclick="document.getElementById('file-in').click()">↑ Upload GLB Model</button>
+    <input id="file-in" type="file" accept=".glb,.gltf" onchange="uploadGLB(event)">
+    <div id="glb-loading" style="display:none;font-family:'JetBrains Mono',monospace;font-size:9px;color:var(--cyan);letter-spacing:.1em;margin-top:6px;text-align:center;">Loading model…</div>
+  </div>
+
+  <!-- SCENE OBJECTS -->
+  <div class="sec">
+    <div class="sec-lbl">Scene Objects</div>
+    <div class="warn-msg" id="warn">Assign ANCHOR + CURSOR to draw cable</div>
+    <div class="obj-list" id="obj-list">
+      <div class="empty-msg">No objects yet.<br>Add a shape above.</div>
+    </div>
+  </div>
+
+  <!-- CABLE -->
+  <div class="sec">
+    <div class="sec-lbl">Cable Properties</div>
+
+    <div class="tog-row">
+      <span class="prop-lbl">Follow Cursor</span>
+      <label class="tog"><input type="checkbox" id="c-follow" checked onchange="setFollowCursor(this.checked)"><span class="tog-sl"></span></label>
+    </div>
+    <div class="tog-row">
+      <span class="prop-lbl">Visible</span>
+      <label class="tog"><input type="checkbox" id="c-vis" checked onchange="syncProps()"><span class="tog-sl"></span></label>
+    </div>
+
+    <div class="prop-row">
+      <span class="prop-lbl">Colour</span>
+      <input type="color" id="c-col" value="#ff6b35" onchange="syncProps()">
+    </div>
+
+    <div class="prop-row" style="margin-bottom:9px">
+      <span class="prop-lbl">Style</span>
+      <div class="style-btns">
+        <button class="btn stbtn on" id="st-solid" onclick="setStyle('solid')">Solid</button>
+        <button class="btn stbtn" id="st-dashed" onclick="setStyle('dashed')">Dash</button>
+        <button class="btn stbtn" id="st-glow" onclick="setStyle('glow')">Glow</button>
+      </div>
+    </div>
+
+    <div class="slrow">
+      <span class="prop-lbl">Thickness</span>
+      <input type="range" id="c-rad" min="0.008" max="0.22" step="0.004" value="0.04"
+        oninput="syncProps();document.getElementById('v-rad').textContent=parseFloat(this.value).toFixed(3)">
+      <span class="prop-val" id="v-rad">0.040</span>
+    </div>
+    <div class="slrow">
+      <span class="prop-lbl">Sag</span>
+      <input type="range" id="c-sag" min="0" max="5" step="0.05" value="0.9"
+        oninput="syncProps();document.getElementById('v-sag').textContent=parseFloat(this.value).toFixed(2)">
+      <span class="prop-val" id="v-sag">0.90</span>
+    </div>
+    <div class="slrow">
+      <span class="prop-lbl">Segments</span>
+      <input type="range" id="c-seg" min="4" max="80" step="1" value="28"
+        oninput="syncProps();document.getElementById('v-seg').textContent=this.value">
+      <span class="prop-val" id="v-seg">28</span>
+    </div>
+    <div class="slrow" id="dash-row">
+      <span class="prop-lbl">Dash Fill</span>
+      <input type="range" id="c-dash" min="0.1" max="0.9" step="0.01" value="0.45"
+        oninput="syncProps();document.getElementById('v-dash').textContent=parseFloat(this.value).toFixed(2)">
+      <span class="prop-val" id="v-dash">0.45</span>
+    </div>
+    <div class="slrow" id="glow-row" style="display:none">
+      <span class="prop-lbl">Glow Spread</span>
+      <input type="range" id="c-glow" min="1.5" max="8" step="0.1" value="3.5"
+        oninput="syncProps();document.getElementById('v-glow').textContent=parseFloat(this.value).toFixed(1)">
+      <span class="prop-val" id="v-glow">3.5</span>
+    </div>
+  </div>
+
+  <div id="status">
+    <div class="st-row"><span><span class="dot dot-o"></span>ANCHOR</span><span id="st-anc">—</span></div>
+    <div class="st-row"><span><span class="dot dot-c"></span>CURSOR</span><span id="st-cur">—</span></div>
+    <div class="st-row"><span><span class="dot dot-g"></span>OBJECTS</span><span id="st-objs">0</span></div>
+  </div>
+</div>
+
+<div id="vp">
+  <div id="no-cable">Add objects<br>&amp; assign<br>Anchor + Cursor</div>
+  <div id="hint">LMB — Orbit &nbsp;|&nbsp; RMB — Pan &nbsp;|&nbsp; Scroll — Zoom<br>F — Follow On &nbsp;|&nbsp; Esc — Follow Off</div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/DRACOLoader.js"></script>
+<script>
+// ─────────────────────────────────────────────
+// SCENE
+// ─────────────────────────────────────────────
+const vp = document.getElementById('vp');
+
+const renderer = new THREE.WebGLRenderer({ antialias:true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(vp.clientWidth, vp.clientHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+vp.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x07070f);
+scene.fog = new THREE.FogExp2(0x07070f, 0.045);
+
+const camera = new THREE.PerspectiveCamera(58, vp.clientWidth / vp.clientHeight, 0.1, 100);
+camera.position.set(0, 2.5, 9);
+
+const controls = new THREE.OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.dampingFactor = 0.07;
+controls.mouseButtons = { LEFT:THREE.MOUSE.ROTATE, MIDDLE:THREE.MOUSE.DOLLY, RIGHT:THREE.MOUSE.PAN };
+
+// ─── Lights ───────────────────────────────────
+scene.add(new THREE.AmbientLight(0x1a1a3a, 2.5));
+
+const sun = new THREE.DirectionalLight(0xffffff, 1.8);
+sun.position.set(6, 10, 6);
+sun.castShadow = true;
+sun.shadow.mapSize.set(1024,1024);
+scene.add(sun);
+
+const pl1 = new THREE.PointLight(0x00d4ff, 2.0, 18);
+pl1.position.set(-5, 5, -5);
+scene.add(pl1);
+
+const pl2 = new THREE.PointLight(0xff6b35, 1.2, 14);
+pl2.position.set(5, -2, 5);
+scene.add(pl2);
+
+// ─── Grid ─────────────────────────────────────
+const grid = new THREE.GridHelper(24, 24, 0x1c1c32, 0x101020);
+grid.position.y = -2;
+scene.add(grid);
+
+// ─────────────────────────────────────────────
+// STATE
+// ─────────────────────────────────────────────
+const objects = [];   // {id, name, mesh}
+let anchorId = null;
+let cursorId = null;
+let oidc = 0;
+
+const cp = {           // cable props
+  color: '#ff6b35',
+  style: 'solid',
+  radius: 0.04,
+  sag: 0.9,
+  segments: 28,
+  dash: 0.45,
+  glow: 3.5,
+  visible: true,
+};
+
+const PALETTE = [0x4488ff,0xff6b35,0x00d4ff,0x39ff14,0xff3388,0xffcc00,0xaa44ff,0xff9944];
+let pidx = 0;
+
+let followCursor = true;
+let cableGroup = null;
+
+// ─────────────────────────────────────────────
+// MOUSE
+// ─────────────────────────────────────────────
+const mouse = new THREE.Vector2();
+const ray = new THREE.Raycaster();
+const trackPlane = new THREE.Plane();
+const hitPt = new THREE.Vector3();
+const camDir = new THREE.Vector3();
+
+renderer.domElement.addEventListener('mousemove', e => {
+  const r = renderer.domElement.getBoundingClientRect();
+  mouse.x = ((e.clientX - r.left) / r.width)  * 2 - 1;
+  mouse.y = -((e.clientY - r.top)  / r.height) * 2 + 1;
+});
+
+// ─────────────────────────────────────────────
+// SHAPES
+// ─────────────────────────────────────────────
+function makeGeo(type) {
+  switch(type) {
+    case 'sphere':   return new THREE.SphereGeometry(0.55, 40, 40);
+    case 'box':      return new THREE.BoxGeometry(1.1, 1.1, 1.1);
+    case 'cylinder': return new THREE.CylinderGeometry(0.42, 0.42, 1.3, 36);
+    case 'cone':     return new THREE.ConeGeometry(0.52, 1.5, 36);
+    case 'torus':    return new THREE.TorusGeometry(0.52, 0.19, 18, 90);
+    case 'plane':    return new THREE.PlaneGeometry(1.6, 1.6);
+    default:         return new THREE.BoxGeometry(1,1,1);
+  }
+}
+
+function addShape(type) {
+  const id = ++oidc;
+  const color = PALETTE[pidx++ % PALETTE.length];
+  const geo = makeGeo(type);
+  const mat = new THREE.MeshStandardMaterial({ color, metalness:.3, roughness:.5 });
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  mesh.position.set((Math.random()-.5)*6, (Math.random()-.5)*2, (Math.random()-.5)*3);
+  scene.add(mesh);
+
+  const name = `${type[0].toUpperCase()+type.slice(1)} ${id}`;
+  objects.push({ id, name, mesh });
+
+  if (!anchorId) setAnchor(id);
+  else if (!cursorId) setCursor(id);
+
+  rebuildUI();
+}
+
+// ─────────────────────────────────────────────
+// GLB UPLOAD
+// ─────────────────────────────────────────────
+const gltfLoader = new THREE.GLTFLoader();
+const dracoLoader = new THREE.DRACOLoader();
+dracoLoader.setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/libs/draco/');
+gltfLoader.setDRACOLoader(dracoLoader);
+
+function uploadGLB(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const loadingEl = document.getElementById('glb-loading');
+  loadingEl.style.display = 'block';
+
+  const url = URL.createObjectURL(file);
+  const label = file.name.replace(/\.[^.]+$/, '').slice(0, 14);
+
+  gltfLoader.load(url, gltf => {
+    URL.revokeObjectURL(url);
+    loadingEl.style.display = 'none';
+
+    const root = gltf.scene;
+
+    // Auto-normalise scale so model fits within ~2 units
+    const box = new THREE.Box3().setFromObject(root);
+    const size = new THREE.Vector3();
+    box.getSize(size);
+    const maxDim = Math.max(size.x, size.y, size.z);
+    if (maxDim > 0) root.scale.setScalar(2.0 / maxDim);
+
+    // Re-centre pivot
+    box.setFromObject(root);
+    const center = new THREE.Vector3();
+    box.getCenter(center);
+    root.position.sub(center);
+
+    // Wrap in a group so position/pivot is clean
+    const wrapper = new THREE.Group();
+    wrapper.add(root);
+    wrapper.position.set((Math.random()-.5)*5, 0, (Math.random()-.5)*3);
+    wrapper.castShadow = true;
+
+    // Enable shadows on all meshes inside
+    root.traverse(child => {
+      if (child.isMesh) {
+        child.castShadow = true;
+        child.receiveShadow = true;
+      }
+    });
+
+    scene.add(wrapper);
+
+    const id = ++oidc;
+    const name = `GLB: ${label}`;
+    // Store wrapper as .mesh so position tracking works uniformly
+    objects.push({ id, name, mesh: wrapper, isGLB: true });
+
+    if (!anchorId) setAnchor(id);
+    else if (!cursorId) setCursor(id);
+    rebuildUI();
+
+  }, xhr => {
+    // progress – optional
+  }, err => {
+    URL.revokeObjectURL(url);
+    loadingEl.style.display = 'none';
+    loadingEl.style.color = 'var(--red)';
+    loadingEl.textContent = 'Error loading GLB';
+    loadingEl.style.display = 'block';
+    setTimeout(() => { loadingEl.style.display = 'none'; loadingEl.style.color = 'var(--cyan)'; loadingEl.textContent = 'Loading model…'; }, 3000);
+    console.error('GLB load error:', err);
+  });
+
+  e.target.value = '';
+}
+
+// ─────────────────────────────────────────────
+// ASSIGN / DELETE
+// ─────────────────────────────────────────────
+function setAnchor(id) {
+  const prev = objects.find(o => o.id === anchorId);
+  if (prev) clearHL(prev.mesh);
+  if (cursorId === id) { cursorId = null; }
+  anchorId = id;
+  const obj = objects.find(o => o.id === id);
+  if (obj) applyHL(obj.mesh, 'anchor');
+  rebuildUI();
+}
+
+function setCursor(id) {
+  const prev = objects.find(o => o.id === cursorId);
+  if (prev) clearHL(prev.mesh);
+  if (anchorId === id) { anchorId = null; }
+  cursorId = id;
+  const obj = objects.find(o => o.id === id);
+  if (obj) applyHL(obj.mesh, 'cursor');
+  rebuildUI();
+}
+
+function deleteObj(id) {
+  const i = objects.findIndex(o => o.id === id);
+  if (i < 0) return;
+  const { mesh } = objects[i];
+  scene.remove(mesh);
+  mesh.geometry.dispose();
+  if (mesh.material.map) mesh.material.map.dispose();
+  mesh.material.dispose();
+  objects.splice(i, 1);
+  if (anchorId === id) anchorId = null;
+  if (cursorId === id) cursorId = null;
+  clearCable();
+  rebuildUI();
+}
+
+function applyHL(mesh, type) {
+  const col = type === 'anchor' ? new THREE.Color(0xff6b35) : new THREE.Color(0x00d4ff);
+  // Works for both plain Mesh and GLB Group
+  mesh.traverse(child => {
+    if (child.isMesh && child.material && child.material.emissive) {
+      child.material.emissive.copy(col);
+      child.material.emissiveIntensity = 0.45;
+    }
+  });
+  // Also works directly if it IS a mesh
+  if (mesh.isMesh && mesh.material && mesh.material.emissive) {
+    mesh.material.emissive.copy(col);
+    mesh.material.emissiveIntensity = 0.45;
+  }
+}
+function clearHL(mesh) {
+  mesh.traverse(child => {
+    if (child.isMesh && child.material && child.material.emissive) {
+      child.material.emissive.set(0x000000);
+      child.material.emissiveIntensity = 0;
+    }
+  });
+  if (mesh.isMesh && mesh.material && mesh.material.emissive) {
+    mesh.material.emissive.set(0x000000);
+    mesh.material.emissiveIntensity = 0;
+  }
+}
+
+// ─────────────────────────────────────────────
+// DASH TEXTURE
+// ─────────────────────────────────────────────
+function makeDashTex(fillRatio, numDashes) {
+  const W = 128, H = 4;
+  const c = document.createElement('canvas');
+  c.width = W; c.height = H;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#000';
+  ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0, 0, Math.round(W * fillRatio), H);
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.repeat.set(numDashes, 1);
+  tex.needsUpdate = true;
+  return tex;
+}
+
+// ─────────────────────────────────────────────
+// CABLE
+// ─────────────────────────────────────────────
+function clearCable() {
+  if (!cableGroup) return;
+  scene.remove(cableGroup);
+  cableGroup.traverse(o => {
+    if (o.geometry) o.geometry.dispose();
+    if (o.material) {
+      if (o.material.alphaMap) o.material.alphaMap.dispose();
+      o.material.dispose();
+    }
+  });
+  cableGroup = null;
+}
+
+function buildCable() {
+  clearCable();
+
+  const aObj = objects.find(o => o.id === anchorId);
+  const cObj = objects.find(o => o.id === cursorId);
+  if (!aObj || !cObj || !cp.visible) {
+    document.getElementById('cdot').classList.remove('active');
+    document.getElementById('no-cable').style.display = 'block';
+    return;
+  }
+
+  document.getElementById('cdot').classList.add('active');
+  document.getElementById('no-cable').style.display = 'none';
+
+  const pA = aObj.mesh.position.clone();
+  const pB = cObj.mesh.position.clone();
+  const mid = pA.clone().lerp(pB, 0.5);
+  mid.y -= cp.sag;
+
+  const curve = new THREE.QuadraticBezierCurve3(pA, mid, pB);
+  const col = new THREE.Color(cp.color);
+  cableGroup = new THREE.Group();
+
+  if (cp.style === 'solid') {
+    const geo = new THREE.TubeGeometry(curve, cp.segments, cp.radius, 10, false);
+    const mat = new THREE.MeshStandardMaterial({ color:col, metalness:.4, roughness:.4 });
+    cableGroup.add(new THREE.Mesh(geo, mat));
+
+  } else if (cp.style === 'dashed') {
+    const numDashes = Math.max(2, Math.round(cp.segments / 2.5));
+    const tex = makeDashTex(cp.dash, numDashes);
+    const geo = new THREE.TubeGeometry(curve, cp.segments, cp.radius, 10, false);
+    const mat = new THREE.MeshStandardMaterial({
+      color: col,
+      alphaMap: tex,
+      transparent: true,
+      alphaTest: 0.05,
+      metalness: .35,
+      roughness: .5,
+      side: THREE.DoubleSide,
+    });
+    cableGroup.add(new THREE.Mesh(geo, mat));
+
+  } else if (cp.style === 'glow') {
+    // Core
+    const coreGeo = new THREE.TubeGeometry(curve, cp.segments, cp.radius * 0.55, 10, false);
+    cableGroup.add(new THREE.Mesh(coreGeo, new THREE.MeshBasicMaterial({ color: col })));
+
+    // Glow halos
+    const layers = [
+      { m: 1.0,       op: 0.85 },
+      { m: cp.glow * 0.45, op: 0.22 },
+      { m: cp.glow,   op: 0.07 },
+    ];
+    layers.forEach(({ m, op }) => {
+      const geo = new THREE.TubeGeometry(curve, cp.segments, cp.radius * m, 10, false);
+      const mat = new THREE.MeshBasicMaterial({
+        color: col,
+        transparent: true,
+        opacity: op,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      });
+      cableGroup.add(new THREE.Mesh(geo, mat));
+    });
+  }
+
+  scene.add(cableGroup);
+}
+
+// ─────────────────────────────────────────────
+// UI
+// ─────────────────────────────────────────────
+function syncProps() {
+  cp.color   = document.getElementById('c-col').value;
+  cp.radius  = parseFloat(document.getElementById('c-rad').value);
+  cp.sag     = parseFloat(document.getElementById('c-sag').value);
+  cp.segments= parseInt(document.getElementById('c-seg').value);
+  cp.dash    = parseFloat(document.getElementById('c-dash').value);
+  cp.glow    = parseFloat(document.getElementById('c-glow').value);
+  cp.visible = document.getElementById('c-vis').checked;
+}
+
+function setStyle(s) {
+  cp.style = s;
+  ['solid','dashed','glow'].forEach(x => document.getElementById('st-'+x).classList.toggle('on', x===s));
+  document.getElementById('dash-row').style.display = s==='dashed' ? 'flex' : 'none';
+  document.getElementById('glow-row').style.display = s==='glow'   ? 'flex' : 'none';
+}
+
+function rebuildUI() {
+  const list = document.getElementById('obj-list');
+  const warn = document.getElementById('warn');
+  const nc   = document.getElementById('no-cable');
+
+  if (!objects.length) {
+    list.innerHTML = '<div class="empty-msg">No objects yet.<br>Add a shape above.</div>';
+    warn.style.display = 'none';
+    document.getElementById('cdot').classList.remove('active');
+    nc.style.display = 'block';
+  } else {
+    const needsAssign = !anchorId || !cursorId;
+    warn.style.display = needsAssign ? 'block' : 'none';
+    list.innerHTML = '';
+    objects.forEach(obj => {
+      const isAnc = obj.id === anchorId;
+      const isCur = obj.id === cursorId;
+      const div = document.createElement('div');
+      div.className = 'obj-item';
+      div.innerHTML = `
+        <span class="obj-name" title="${obj.name}">${obj.name}</span>
+        <button class="obtn obtn-anc${isAnc?' on':''}" onclick="setAnchor(${obj.id})">ANC</button>
+        <button class="obtn obtn-cur${isCur?' on':''}" onclick="setCursor(${obj.id})">CUR</button>
+        <button class="obtn-del" onclick="deleteObj(${obj.id})">✕</button>`;
+      list.appendChild(div);
+    });
+  }
+
+  const aObj = objects.find(o => o.id === anchorId);
+  const cObj = objects.find(o => o.id === cursorId);
+  document.getElementById('st-anc').textContent  = aObj ? aObj.name.slice(0,12) : '—';
+  document.getElementById('st-cur').textContent  = cObj ? cObj.name.slice(0,12) : '—';
+  document.getElementById('st-objs').textContent = objects.length;
+}
+
+// ─────────────────────────────────────────────
+// RESIZE
+// ─────────────────────────────────────────────
+window.addEventListener('resize', () => {
+  camera.aspect = vp.clientWidth / vp.clientHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(vp.clientWidth, vp.clientHeight);
+});
+
+// ─────────────────────────────────────────────
+// ANIMATE
+// ─────────────────────────────────────────────
+const _v3 = new THREE.Vector3();
+
+function animate() {
+  requestAnimationFrame(animate);
+  controls.update();
+
+  // Subtle rotation for non-assigned objects
+  objects.forEach(obj => {
+    if (obj.id !== anchorId && obj.id !== cursorId) {
+      obj.mesh.rotation.y += 0.004;
+    }
+  });
+
+  // Pulse anchor emissive
+  const aObj = objects.find(o => o.id === anchorId);
+  if (aObj) {
+    const intensity = 0.3 + Math.sin(Date.now() * .0025) * 0.15;
+    aObj.mesh.traverse(child => {
+      if (child.isMesh && child.material && child.material.emissive) {
+        child.material.emissiveIntensity = intensity;
+      }
+    });
+    if (aObj.mesh.isMesh && aObj.mesh.material && aObj.mesh.material.emissive) {
+      aObj.mesh.material.emissiveIntensity = intensity;
+    }
+  }
+
+  // Move cursor object with mouse
+  const cObj = objects.find(o => o.id === cursorId);
+  if (cObj) {
+    if (followCursor) {
+      camera.getWorldDirection(camDir);
+      trackPlane.setFromNormalAndCoplanarPoint(camDir, cObj.mesh.position);
+      ray.setFromCamera(mouse, camera);
+      if (ray.ray.intersectPlane(trackPlane, hitPt)) {
+        cObj.mesh.position.lerp(hitPt, 0.10);
+      }
+    }
+    // Gentle cursor object spin
+    cObj.mesh.rotation.y += 0.012;
+    cObj.mesh.rotation.x += 0.006;
+  }
+
+  buildCable();
+  renderer.render(scene, camera);
+}
+
+window.addEventListener('keydown', e => {
+  if (e.key === 'Escape') setFollowCursor(false);
+  if (e.key === 'f' || e.key === 'F') setFollowCursor(true);
+});
+
+function setFollowCursor(val) {
+  followCursor = val;
+  document.getElementById('c-follow').checked = val;
+}
+rebuildUI();
+setStyle('solid');
+animate();
+</script>
+</body>
+</html>
